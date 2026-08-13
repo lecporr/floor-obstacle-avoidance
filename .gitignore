@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.engine
+*.onnx
+*.pt
+data/
+datasets/
+runs/
+fiftyone/
+*.mp4
+assets/demo_output*.jpg
+!assets/.gitkeep
+.DS_Store

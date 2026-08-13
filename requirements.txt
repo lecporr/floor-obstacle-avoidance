@@ -1,0 +1,20 @@
+# Core perception + inference
+ultralytics>=8.2.0        # YOLO training/inference (Apache-2.0)
+opencv-python>=4.9.0      # camera capture, drawing
+numpy>=1.24.0
+
+# Dataset preparation (curated open datasets)
+fiftyone>=0.24.0          # pull specific classes from Open Images V7
+
+# Edge export / deployment (Jetson)
+onnx>=1.16.0
+onnxruntime>=1.17.0       # CPU sanity-check of exported graph
+# NOTE: tensorrt + pycuda are installed FROM JetPack on the Jetson itself,
+# not via pip on a laptop. See docs/jetson_deployment.md.
+
+# Eval / benchmarking
+pyyaml>=6.0
+tabulate>=0.9.0
+
+# Thin-client dashboard (browser UI: MJPEG video + SSE telemetry)
+flask>=3.0.0

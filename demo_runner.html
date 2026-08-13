@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Runner — Edge Obstacle Avoidance (5–15 min)</title>
+<style>
+  :root{
+    --bg:#0e1116;--panel:#161b22;--panel2:#1b2230;--ink:#e6edf3;--muted:#9aa7b4;
+    --line:#232b36;--accent:#4c9be8;--ok:#3fb950;--warn:#e3a008;--stop:#f2545b;--p2:#a371f7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 20px 80px}
+  h1{font-size:23px;margin:0 0 2px}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+  .controls{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;position:sticky;top:0;z-index:20;backdrop-filter:blur(6px)}
+  .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .len{font-variant-numeric:tabular-nums;font-size:30px;font-weight:700;min-width:96px}
+  .len small{font-size:14px;color:var(--muted);font-weight:400}
+  input[type=range]{flex:1;min-width:180px;accent-color:var(--accent)}
+  .presets button,.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px}
+  .presets button.active{border-color:var(--accent);color:#fff;box-shadow:inset 0 0 0 1px var(--accent)}
+  .btn:hover,.presets button:hover{border-color:var(--accent)}
+  .total{margin-top:12px;font-size:13px;color:var(--muted)}
+  .bar{height:8px;border-radius:99px;background:#0b0e13;border:1px solid var(--line);
+    margin-top:6px;overflow:hidden;display:flex}
+  .bar > span{height:100%}
+  .seg{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:0;margin-top:14px;overflow:hidden}
+  .seg.excluded{opacity:.42}
+  .seg.current{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .seg-head{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer}
+  .time{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;min-width:52px;color:var(--accent)}
+  .seg-title{font-weight:600;flex:1}
+  .prio{font-size:10.5px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .prio.P1{color:var(--ok);border-color:#204a2b}
+  .prio.P2{color:var(--p2);border-color:#37275c}
+  .prio.P3{color:var(--warn);border-color:#4a3a08}
+  .prio.EL{color:var(--muted)}
+  .seg-body{padding:2px 16px 16px 16px;border-top:1px solid var(--line)}
+  .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
+  .do code{display:block;background:#0b0e13;border:1px solid var(--line);border-radius:7px;
+    padding:8px 10px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:#cbe3ff;white-space:pre-wrap}
+  .say{background:var(--panel2);border-left:3px solid var(--accent);border-radius:6px;
+    padding:10px 12px;font-size:14.5px}
+  ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0;color:var(--muted);font-size:13.5px}
+  .seg-tools{display:flex;gap:8px;align-items:center}
+  .toggle{font-size:12px;padding:4px 9px;border-radius:7px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);cursor:pointer}
+  .toggle.mode{min-width:52px}
+  /* presenter */
+  #presenter{position:fixed;left:0;right:0;bottom:0;background:#0b0e13;border-top:1px solid var(--line);
+    padding:10px 16px;display:none;z-index:40}
+  #presenter.on{display:block}
+  .pwrap{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .clock{font-variant-numeric:tabular-nums;font-size:34px;font-weight:800;min-width:120px;text-align:center}
+  .clock.over{color:var(--stop)}
+  .pnow{flex:1;min-width:160px}
+  .pnow .t{font-weight:700}.pnow .n{color:var(--muted);font-size:12.5px}
+  .pbar{height:6px;background:#161b22;border-radius:99px;margin-top:6px;overflow:hidden}
+  .pbar > span{display:block;height:100%;background:var(--accent)}
+  .chk{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  @media print{
+    .controls,#presenter,.seg-tools,.toggle{display:none!important}
+    body{background:#fff;color:#000}.seg,.say,.do code{border-color:#ccc}
+    .seg.excluded{display:none}.say{background:#f3f3f3}.do code{background:#f6f6f6;color:#000}
+    li,.n,.muted{color:#333}
+  }
+</style></head><body>
+<div class="wrap">
+  <h1>Demo Runner — Edge Obstacle Avoidance</h1>
+  <p class="sub">Pick a length from 5 to 15 minutes; the agenda rebuilds to fit. Click a segment to expand it, toggle any in/out, or switch a segment between its short and full version. Then hit <b>Start presenting</b> for a per-segment countdown.</p>
+
+  <div class="controls">
+    <div class="row">
+      <div class="len"><span id="lenNum">10</span><small> min</small></div>
+      <input id="slider" type="range" min="5" max="15" step="1" value="10">
+      <div class="presets" id="presets">
+        <button data-min="5">5</button>
+        <button data-min="10" class="active">10</button>
+        <button data-min="15">15</button>
+      </div>
+      <button class="btn" id="resetAuto">Reset to auto</button>
+      <button class="btn" id="startBtn">▶ Start presenting</button>
+      <button class="btn" id="printBtn">Print / PDF</button>
+    </div>
+    <div class="total" id="totalLine"></div>
+    <div class="bar" id="bar"></div>
+  </div>
+
+  <div id="agenda"></div>
+</div>
+
+<div id="presenter">
+  <div class="pwrap">
+    <div class="clock" id="clock">00:00</div>
+    <div class="pnow">
+      <div class="t" id="pTitle">—</div>
+      <div class="n" id="pNext">—</div>
+      <div class="pbar"><span id="pBar" style="width:0%"></span></div>
+    </div>
+    <button class="btn" id="prevBtn">◀ Prev</button>
+    <button class="btn" id="pauseBtn">Pause</button>
+    <button class="btn" id="nextBtn">Next ▶</button>
+    <label class="chk"><input type="checkbox" id="autoAdv"> auto-advance</label>
+    <div class="clock" id="elapsed" style="font-size:16px;min-width:auto;color:var(--muted)">total 00:00 / 00:00</div>
+    <button class="btn" id="stopBtn">Stop</button>
+  </div>
+</div>
+
+<script>
+const SEGMENTS = [
+  { id:"S1", title:"Frame it", prio:"P1", short:40, full:60, expandable:true,
+    do:"# open one_pager.html if desired",
+    say:"This project implements camera-based obstacle avoidance using a small vision model quantized to INT8 for Jetson-class edge compute and a deterministic controller that commands an RTOS motor board. The focus is the boundary between learned perception and hard-real-time control.",
+    points:["Two sentences, then move.","Name the two compute domains up front."],
+    pointsFull:["Set expectation: this is a systems demo, not a Kaggle notebook."] },
+  { id:"S2", title:"Architecture — the two-computer split", prio:"P1", short:60, full:120, expandable:true,
+    do:"open docs/system_architecture.md   # or the one-pager architecture box",
+    say:"Two compute domains. Perception is learned, probabilistic, ~15 Hz, on ARM-Linux. Control is deterministic, hard-real-time, ~1 kHz, on a Cortex-M with an RTOS. The safety reflexes — bump, cliff, over-current — live on the MCU and never depend on the neural net. Perception only biases navigation and hands over a tiny command frame.",
+    points:["This is your differentiator — spend real time here."],
+    pointsFull:["Failure isolation: CNN can hang, robot still stops safely.","Two timing domains: no PID on Linux, no CNN on the MCU.","Pure control layer → unit-testable.","INT8 model artifacts can be deployed through a device-update pipeline."] },
+  { id:"S3", title:"Scenario walkthrough (4 panels)", prio:"P2", short:60, full:100, expandable:true,
+    do:"python src/infer/simulate_scene.py --strip --out assets/scenarios.jpg",
+    say:"The controller reacting to four situations. Clear floor → cruise. Shoe blocking center with clear flanks → steer to the open side. Cord dead ahead and close → stop, reverse, rotate away, the hard-avoid tier. Busy scene → still resolves to one wheel command. Each panel shows the exact command and the per-corridor clearance it computed.",
+    points:["Point at the clearance bars as you talk."],
+    pointsFull:["Near-field band; left/center/right corridors.","Steering hysteresis stops left/right dithering on near-ties."] },
+  { id:"S4", title:"LIVE demo (the money shot)", prio:"P1", short:90, full:180, expandable:true,
+    do:"python src/infer/live_demo.py --weights runs/detect/floor_obstacles/weights/best.pt",
+    say:"Live, from the robot's viewpoint. Empty floor — it cruises. I slide a cord into the center near-field — stop and reverse. A small hard toy — same hard-avoid response, because it's an ingestion and brush-roll-jam hazard, unlike a big soft toy I'd just steer around.",
+    points:["Have a 20s RECORDED backup clip ready.","If it flickers, name it as a single-frame drop → tracker is a next step."],
+    pointsFull:["Call out the FPS readout and command banner live.","Move the object slowly through the near-field line so the flip is visible."] },
+  { id:"S5", title:"Control layer & the MCU frame", prio:"P2", short:50, full:90, expandable:true,
+    do:"python tests/test_controller.py   # then open to_frame() in controller.py",
+    say:"The control policy is pure, deterministic logic with unit tests — including the safety case: cord dead ahead and close must produce reverse. It serializes to a fixed 10-byte frame: action, left/right wheel setpoints, angular, an e-stop flag, a rolling sequence counter, and a checksum. One CAN-style packet to the motor controller.",
+    points:["Show the 6/6 tests passing, then the frame layout."],
+    pointsFull:["Sequence counter + checksum = watchdog contract; MCU fails safe if perception stalls."] },
+  { id:"S6", title:"Jetson deploy & latency budget", prio:"P1", short:60, full:150, expandable:true,
+    do:"open docs/jetson_deployment.md   # optional:\npython src/eval/benchmark.py --weights yolov8n.pt --latency --imgsz 480",
+    say:"Deployment: export to ONNX, build an INT8 TensorRT engine on the Jetson. I chose YOLOv8n for the compute and power envelope, not mAP; imgsz 480 because it's the cheapest latency lever and floor obstacles are large in-frame; INT8 for a ~2× latency and memory win, calibrated on real images. The budget: the whole sense-decide-actuate loop wants to be under ~100 ms, so perception gets maybe 60. On this laptop CPU the un-accelerated model is ~108 ms — over budget, which is the point. INT8 on an Orin Nano is projected around 5–10 ms, and I'd confirm that on-target with trtexec rather than claim it.",
+    points:["The budget table is the slide they remember."],
+    pointsFull:["Calibrate INT8 on real images; re-check hard-avoid recall after quantizing.","Decouple inference rate from camera FPS and the fast MCU loop → battery.","7 W / 15 W power modes on the Orin Nano."] },
+  { id:"S7", title:"Data story — the self-captured class", prio:"P3", short:45, full:90, expandable:true,
+    do:"open docs/data_capture.md",
+    say:"Most classes come from a curated Open Images pull. One I captured myself — small_toy — because open datasets only have eye-level, well-lit toys, while the robot sees them low, blurry, on carpet. A few hundred images matched to my camera geometry beat thousands of mismatched web images. And for a hard-avoid class I track recall on that class, not overall mAP — a missed toy is the failure the policy exists to prevent.",
+    points:["Ties model quality to data discipline, not just architecture."],
+    pointsFull:["Include background/negative frames.","Watch class balance vs the pulled classes.","20-minute MVP capture is enough to demo."] },
+  { id:"S8", title:"Close — honesty + next steps", prio:"P1", short:30, full:60, expandable:true,
+    do:"# talk track only",
+    say:"To be clear on what's real: the controller, its tests, the pipeline, the figures, ONNX export, and the CPU latency harness all run today. The dataset pull, the fine-tune, and the on-Jetson INT8 build are scaffolded to run on the target, and the Jetson numbers are projections to measure. Next I'd add metric distance via a ground-plane homography, a lightweight tracker for temporal stability, and fuse with the ToF and cliff sensors the platform already has.",
+    points:["End on product thinking + honesty. Don't oversell."],
+    pointsFull:[] },
+  { id:"S9", title:"Q&A / buffer", prio:"EL", short:20, full:20, expandable:false, elastic:true,
+    do:"# discussion buffer — see docs/system_architecture.md and docs/jetson_deployment.md",
+    say:"Open floor. Likely questions: why YOLOv8n, why INT8 and what it costs, how you handle a missed detection, where the small_toy data came from.",
+    points:["Use the architecture and deployment documentation to guide discussion."],
+    pointsFull:[] },
+];
+
+// Greedy enhancement order applied after all P1 are included at their short length.
+const ORDER = ["add:S3","add:S5","up:S4","up:S6","up:S2","up:S8","up:S1","add:S7","up:S3","up:S5","up:S7"];
+const MIN_QA = 20;
+const byId = Object.fromEntries(SEGMENTS.map(s=>[s.id,s]));
+
+let target = 10*60;
+let overrides = {};          // id -> {included?:bool, mode?:'short'|'full'}
+let plan = {};               // id -> {included, mode, dur}
+
+function buildAuto(t){
+  const inc = {};            // id -> 'short'|'full'
+  SEGMENTS.filter(s=>s.prio==="P1").forEach(s=>inc[s.id]="short");
+  let sum = Object.keys(inc).reduce((a,id)=>a+byId[id].short,0);
+  const budget = t - MIN_QA;
+  for(const step of ORDER){
+    const [act,id]=step.split(":"); const s=byId[id];
+    if(act==="add"){
+      if(inc[id]) continue;
+      if(sum + s.short <= budget){ inc[id]="short"; sum+=s.short; }
+    }else{ // up
+      if(!inc[id]||inc[id]==="full") continue;
+      const d=s.full-s.short;
+      if(sum + d <= budget){ inc[id]="full"; sum+=d; }
+    }
+  }
+  const res={};
+  SEGMENTS.forEach(s=>{
+    if(s.elastic) return;
+    if(inc[s.id]) res[s.id]={included:true,mode:inc[s.id]};
+    else res[s.id]={included:false,mode:"short"};
+  });
+  const qa=Math.max(MIN_QA, t-sum);
+  res["S9"]={included:true,mode:"short",qa:qa};
+  return res;
+}
+
+function computePlan(){
+  const auto=buildAuto(target);
+  plan={};
+  SEGMENTS.forEach(s=>{
+    const a=auto[s.id]||{included:false,mode:"short"};
+    const o=overrides[s.id]||{};
+    const included = o.included!==undefined ? o.included : a.included;
+    const mode = o.mode || a.mode;
+    let dur = s.elastic ? a.qa : (mode==="full"?s.full:s.short);
+    plan[s.id]={included,mode,dur};
+  });
+  // keep Q&A elastic to hit target when included
+  const nonQA = SEGMENTS.filter(s=>!s.elastic&&plan[s.id].included)
+                        .reduce((a,s)=>a+plan[s.id].dur,0);
+  if(plan["S9"].included) plan["S9"].dur=Math.max(MIN_QA, target-nonQA);
+}
+
+function fmt(sec){const m=Math.floor(Math.abs(sec)/60),s=Math.abs(sec)%60;
+  return (sec<0?"-":"")+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");}
+
+function totalSec(){return SEGMENTS.filter(s=>plan[s.id].included)
+  .reduce((a,s)=>a+plan[s.id].dur,0);}
+
+function render(){
+  computePlan();
+  document.getElementById("lenNum").textContent=Math.round(target/60);
+  const tot=totalSec();
+  const tl=document.getElementById("totalLine");
+  const diff=tot-target;
+  tl.innerHTML=`planned <b>${fmt(tot)}</b> vs target <b>${fmt(target)}</b>` +
+    (Math.abs(diff)>=5?` <span style="color:${diff>0?'var(--stop)':'var(--warn)'}">(${diff>0?'+':''}${fmt(diff)})</span>`:` <span style="color:var(--ok)">✓</span>`);
+  // bar
+  const bar=document.getElementById("bar");bar.innerHTML="";
+  const colors={P1:"var(--ok)",P2:"var(--p2)",P3:"var(--warn)",EL:"#3a4453"};
+  SEGMENTS.filter(s=>plan[s.id].included).forEach(s=>{
+    const sp=document.createElement("span");
+    sp.style.width=(plan[s.id].dur/Math.max(tot,target)*100)+"%";
+    sp.style.background=colors[s.prio];sp.title=s.title+" · "+fmt(plan[s.id].dur);
+    bar.appendChild(sp);
+  });
+  // agenda
+  const ag=document.getElementById("agenda");ag.innerHTML="";
+  SEGMENTS.forEach((s,idx)=>{
+    const p=plan[s.id];
+    const div=document.createElement("div");
+    div.className="seg"+(p.included?"":" excluded");div.dataset.id=s.id;
+    const head=document.createElement("div");head.className="seg-head";
+    const time=document.createElement("div");time.className="time";time.textContent=fmt(p.dur);
+    const title=document.createElement("div");title.className="seg-title";title.textContent=s.title;
+    const prio=document.createElement("span");prio.className="prio "+s.prio;prio.textContent=s.prio==="EL"?"buffer":s.prio;
+    const tools=document.createElement("div");tools.className="seg-tools";
+    if(s.expandable){
+      const modeBtn=document.createElement("button");modeBtn.className="toggle mode";
+      modeBtn.textContent=p.mode==="full"?"full":"short";
+      modeBtn.onclick=(e)=>{e.stopPropagation();overrides[s.id]=Object.assign({},overrides[s.id],{mode:p.mode==="full"?"short":"full"});render();};
+      tools.appendChild(modeBtn);
+    }
+    if(!s.elastic){
+      const incBtn=document.createElement("button");incBtn.className="toggle";
+      incBtn.textContent=p.included?"remove":"add";
+      incBtn.onclick=(e)=>{e.stopPropagation();overrides[s.id]=Object.assign({},overrides[s.id],{included:!p.included});render();};
+      tools.appendChild(incBtn);
+    }
+    head.appendChild(time);head.appendChild(title);head.appendChild(prio);head.appendChild(tools);
+    const body=document.createElement("div");body.className="seg-body";body.style.display="none";
+    const doL=document.createElement("div");doL.className="lab";doL.textContent="Do";
+    const doC=document.createElement("div");doC.className="do";const code=document.createElement("code");code.textContent=s.do;doC.appendChild(code);
+    const sayL=document.createElement("div");sayL.className="lab";sayL.textContent="Say";
+    const say=document.createElement("div");say.className="say";say.textContent=s.say;
+    const ptsL=document.createElement("div");ptsL.className="lab";ptsL.textContent="Talking points";
+    const ul=document.createElement("ul");
+    let pts=s.points.slice();if(p.mode==="full"&&s.pointsFull)pts=pts.concat(s.pointsFull);
+    pts.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li);});
+    body.appendChild(doL);body.appendChild(doC);body.appendChild(sayL);body.appendChild(say);
+    if(pts.length){body.appendChild(ptsL);body.appendChild(ul);}
+    head.onclick=()=>{body.style.display=body.style.display==="none"?"block":"none";};
+    div.appendChild(head);div.appendChild(body);ag.appendChild(div);
+  });
+  document.querySelectorAll(".presets button").forEach(b=>
+    b.classList.toggle("active", Math.round(target/60)==+b.dataset.min));
+  if(presenting) refreshPresenter();
+}
+
+// ---- controls ----
+const slider=document.getElementById("slider");
+slider.oninput=()=>{target=+slider.value*60;overrides={};render();};
+document.querySelectorAll(".presets button").forEach(b=>b.onclick=()=>{
+  target=+b.dataset.min*60;slider.value=b.dataset.min;overrides={};render();});
+document.getElementById("resetAuto").onclick=()=>{overrides={};render();};
+document.getElementById("printBtn").onclick=()=>window.print();
+
+// ---- presenter mode ----
+let presenting=false, order=[], cur=0, remaining=0, elapsed=0, timer=null, paused=false;
+function includedOrder(){return SEGMENTS.filter(s=>plan[s.id].included).map(s=>s.id);}
+function startPresent(){
+  computePlan();order=includedOrder();if(!order.length)return;
+  presenting=true;cur=0;elapsed=0;paused=false;
+  remaining=plan[order[0]].dur;
+  document.getElementById("presenter").classList.add("on");
+  document.getElementById("startBtn").textContent="▶ Presenting…";
+  clearInterval(timer);timer=setInterval(tick,1000);refreshPresenter();highlight();
+}
+function tick(){if(paused)return;remaining--;elapsed++;
+  if(remaining<=0 && document.getElementById("autoAdv").checked && remaining> -1){go(1);return;}
+  refreshPresenter();}
+function go(d){cur=Math.max(0,Math.min(order.length-1,cur+d));
+  remaining=plan[order[cur]].dur;highlight();refreshPresenter();}
+function highlight(){document.querySelectorAll(".seg").forEach(el=>el.classList.remove("current"));
+  const el=document.querySelector('.seg[data-id="'+order[cur]+'"]');
+  if(el){el.classList.add("current");el.scrollIntoView({behavior:"smooth",block:"center"});
+    const body=el.querySelector(".seg-body");if(body)body.style.display="block";}}
+function totalPlanned(){return order.reduce((a,id)=>a+plan[id].dur,0);}
+function refreshPresenter(){
+  const s=byId[order[cur]];const p=plan[order[cur]];
+  const clock=document.getElementById("clock");
+  clock.textContent=fmt(remaining);clock.classList.toggle("over",remaining<0);
+  document.getElementById("pTitle").textContent=(cur+1)+"/"+order.length+"  ·  "+s.title;
+  const nxt=order[cur+1]?("Next: "+byId[order[cur+1]].title):"Last segment";
+  document.getElementById("pNext").textContent=nxt;
+  const frac=Math.max(0,Math.min(1,1-(remaining/Math.max(1,p.dur))));
+  document.getElementById("pBar").style.width=(frac*100)+"%";
+  document.getElementById("elapsed").textContent="total "+fmt(elapsed)+" / "+fmt(totalPlanned());
+}
+document.getElementById("startBtn").onclick=startPresent;
+document.getElementById("nextBtn").onclick=()=>go(1);
+document.getElementById("prevBtn").onclick=()=>go(-1);
+document.getElementById("pauseBtn").onclick=()=>{paused=!paused;
+  document.getElementById("pauseBtn").textContent=paused?"Resume":"Pause";};
+document.getElementById("stopBtn").onclick=()=>{presenting=false;clearInterval(timer);
+  document.getElementById("presenter").classList.remove("on");
+  document.getElementById("startBtn").textContent="▶ Start presenting";
+  document.querySelectorAll(".seg").forEach(el=>el.classList.remove("current"));};
+document.addEventListener("keydown",e=>{if(!presenting)return;
+  if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);
+  else if(e.key===" "){e.preventDefault();document.getElementById("pauseBtn").click();}});
+
+render();
+</script>
+</body></html>

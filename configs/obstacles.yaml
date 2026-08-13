@@ -1,0 +1,59 @@
+# Floor-level obstacle taxonomy for a robotic vacuum.
+#
+# Two things live here:
+#   1. The custom training classes (what we fine-tune the detector on).
+#   2. Per-class avoidance policy (how the controller should react).
+#
+# Rationale for the taxonomy: these are the objects that actually strand a
+# robot vacuum or create a mess. Cords cause wrap/stall faults; socks and small
+# textiles can jam the brush roll; shoes and bowls are navigation blockers.
+
+# ---- Training classes (Open Images V7 source names -> our label) ----
+# Open Images class names are case-sensitive; verify with
+# `fiftyone zoo datasets info open-images-v7` before a large pull.
+classes:
+  - name: cord              # wrap/stall hazard
+    open_images: ["Cable"]
+    policy: hard_avoid
+  - name: shoe
+    open_images: ["Footwear", "Boot", "Sandal", "High heels"]
+    policy: steer_around
+  - name: sock              # brush-roll jam hazard
+    open_images: ["Sock"]
+    policy: steer_around
+  - name: pet_bowl
+    open_images: ["Bowl", "Mixing bowl"]
+    policy: steer_around
+  - name: toy               # LARGE soft toy: steer around, no ingestion risk
+    open_images: ["Teddy bear", "Ball"]
+    policy: steer_around
+  - name: pet               # dynamic obstacle
+    open_images: ["Dog", "Cat"]
+    policy: steer_around
+
+  # ---- The "capture your own" class ----
+  # small_toy is a self-captured class (see docs/data_capture.md).
+  # Rationale: a small HARD toy -- a building block, a toy car, a small figure --
+  # is small enough to be sucked in and jam the brush roll or be damaged, so it is
+  # hard_avoid, distinct from the large soft `toy` above. Open Images has no clean
+  # floor-level class for this at your camera geometry, which is exactly why you
+  # capture ~250-400 of your own. The controller already reserves its hard_avoid
+  # tier, so adding it touches no control logic.
+  - name: small_toy
+    open_images: []          # none -- self-captured, see docs/data_capture.md
+    policy: hard_avoid
+  # pet_waste follows the same self-captured, hard_avoid pattern when needed.
+  # - name: pet_waste
+  #   open_images: []
+  #   policy: hard_avoid
+
+# ---- Avoidance policy tiers (consumed by src/avoidance/controller.py) ----
+policies:
+  hard_avoid:                # stop, back off, route wide. Never risk contact.
+    stop_distance_frac: 0.55 # if hazard bottom-edge is below this frac of frame height -> STOP
+    berth_frac: 0.35         # keep this much horizontal clearance
+    reverse: true
+  steer_around:              # keep moving, just deviate around it
+    stop_distance_frac: 0.80
+    berth_frac: 0.15
+    reverse: false

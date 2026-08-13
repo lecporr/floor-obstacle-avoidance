@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge Obstacle Avoidance — Live</title>
+<style>
+  :root{
+    --bg:#0a0d12;--panel:#131922;--panel2:#1a2230;--ink:#e9f0f7;--muted:#8b98a6;
+    --line:#242e3b;--accent:#4c9be8;--ok:#3fb950;--warn:#e3a008;--stop:#f2545b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#16202e 0%,var(--bg) 60%);
+    color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .top{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line)}
+  .brand{font-size:18px;font-weight:800;letter-spacing:.2px}
+  .brand span{color:var(--accent)}
+  .badge{font-size:11px;font-weight:700;letter-spacing:.1em;padding:3px 9px;border-radius:99px;
+    border:1px solid var(--line);color:var(--muted)}
+  .badge.live{color:var(--ok);border-color:#204a2b}
+  .badge.demo{color:var(--warn);border-color:#4a3a08}
+  .spacer{flex:1}
+  .fps{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--stop);box-shadow:0 0 10px var(--stop)}
+  .dot.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  .wrap{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;padding:20px 22px;max-width:1240px;margin:0 auto}
+  @media (max-width:900px){.wrap{grid-template-columns:1fr}}
+  .videocard{background:#000;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative}
+  .videocard img{width:100%;display:block;aspect-ratio:4/3;object-fit:cover;background:#000}
+  .videocard.estop{outline:3px solid var(--stop);animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{outline-color:rgba(242,84,91,.35)}50%{outline-color:rgba(242,84,91,1)}}
+  .vtag{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);
+    border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
+  .col{display:flex;flex-direction:column;gap:14px}
+  .card{background:linear-gradient(180deg,var(--panel) 0%,#0f151d 100%);border:1px solid var(--line);
+    border-radius:14px;padding:16px 18px}
+  .lab{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .action{font-size:40px;font-weight:900;letter-spacing:.5px;transition:color .15s;line-height:1.05}
+  .reason{color:var(--muted);font-size:12.5px;margin-top:6px;min-height:16px}
+  .wheel{margin:10px 0}
+  .wheel .name{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+  .wheel .name b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .track{position:relative;height:16px;background:#0b0e13;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .track:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:#33404f}
+  .fill{position:absolute;top:0;bottom:0;background:var(--accent);transition:left .12s,width .12s,background .15s;border-radius:6px}
+  .clear{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center}
+  .cbar{height:90px;background:#0b0e13;border:1px solid var(--line);border-radius:8px;position:relative;overflow:hidden;display:flex;align-items:flex-end}
+  .cfill{width:100%;background:var(--ok);transition:height .15s,background .15s}
+  .clab{font-size:12px;color:var(--muted);margin-top:6px}
+  .cval{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .frame{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:19px;letter-spacing:2px;
+    color:#bfe0ff;background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+    word-break:break-all;transition:box-shadow .1s}
+  .frame.tick{box-shadow:0 0 0 1px var(--accent),0 0 16px rgba(76,155,232,.4)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  .chip{font-size:11.5px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .chip.hard{color:var(--stop);border-color:#4a2226}
+  .foot{max-width:1240px;margin:0 auto;padding:0 22px 24px;color:var(--muted);font-size:12px}
+</style></head><body>
+  <div class="top">
+    <div class="brand">Edge Obstacle Avoidance <span>·</span> Live</div>
+    <div id="modeBadge" class="badge">—</div>
+    <div class="spacer"></div>
+    <div class="fps" id="fps">-- FPS</div>
+    <div class="dot" id="dot" title="stream status"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="videocard" id="videocard">
+      <img src="/video" alt="live feed">
+      <div class="vtag">robot's-eye view · perception overlay</div>
+    </div>
+
+    <div class="col">
+      <div class="card" id="actionCard">
+        <p class="lab">Command to motor controller</p>
+        <div class="action" id="action" style="color:var(--muted)">CONNECTING…</div>
+        <div class="reason" id="reason"></div>
+      </div>
+
+      <div class="card">
+        <p class="lab">Wheel setpoints (differential drive)</p>
+        <div class="wheel">
+          <div class="name"><span>left</span><b id="vlTxt">+0.00 m/s</b></div>
+          <div class="track"><div class="fill" id="vlFill"></div></div>
+        </div>
+        <div class="wheel">
+          <div class="name"><span>right</span><b id="vrTxt">+0.00 m/s</b></div>
+          <div class="track"><div class="fill" id="vrFill"></div></div>
+        </div>
+        <div class="name" style="display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin-top:6px">
+          <span>angular ω</span><b id="wTxt" style="color:var(--ink)">+0.00 rad/s</b></div>
+      </div>
+
+      <div class="card">
+        <p class="lab">Corridor clearance</p>
+        <div class="clear">
+          <div><div class="cbar"><div class="cfill" id="cL"></div></div><div class="clab">LEFT</div><div class="cval" id="cLv">–</div></div>
+          <div><div class="cbar"><div class="cfill" id="cC"></div></div><div class="clab">CENTER</div><div class="cval" id="cCv">–</div></div>
+          <div><div class="cbar"><div class="cfill" id="cR"></div></div><div class="clab">RIGHT</div><div class="cval" id="cRv">–</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="lab">10-byte control frame (UART/CAN)</p>
+        <div class="frame" id="frame">--</div>
+        <div class="chips" id="chips"></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Perception (YOLOv8n, INT8/edge) → deterministic avoidance controller → motor MCU. Boxes &amp; corridor guides drawn on the feed; every readout here is live telemetry from the controller.</div>
+
+<script>
+  const VMAX = 0.45;                 // m/s scale for wheel bars
+  const $ = id => document.getElementById(id);
+  function setFill(el, v){           // bidirectional bar centered at 50%
+    const p = Math.max(-1, Math.min(1, v / VMAX));
+    if(p >= 0){ el.style.left = "50%"; el.style.width = (p*50) + "%"; }
+    else { el.style.left = (50 + p*50) + "%"; el.style.width = (-p*50) + "%"; }
+    el.style.background = v < -0.001 ? "var(--stop)" : "var(--accent)";
+  }
+  function cbar(fillEl, valEl, v){
+    fillEl.style.height = Math.round(v*100) + "%";
+    fillEl.style.background = v > 0.6 ? "var(--ok)" : (v > 0.3 ? "var(--warn)" : "var(--stop)");
+    valEl.textContent = v.toFixed(2);
+  }
+  let lastFrame = "";
+  const es = new EventSource("/telemetry");
+  es.onopen = () => $("dot").classList.add("ok");
+  es.onerror = () => $("dot").classList.remove("ok");
+  es.onmessage = (e) => {
+    const t = JSON.parse(e.data);
+    $("dot").classList.add("ok");
+    // mode + fps
+    const mb = $("modeBadge");
+    mb.textContent = t.mode; mb.className = "badge " + (t.mode === "LIVE" ? "live" : (t.mode==="DEMO"?"demo":""));
+    $("fps").textContent = t.fps.toFixed(1) + " FPS";
+    // action
+    const a = $("action"); a.textContent = t.action; a.style.color = t.color;
+    $("reason").textContent = t.reason || "";
+    $("videocard").classList.toggle("estop", !!t.estop);
+    // wheels
+    setFill($("vlFill"), t.v_left);  setFill($("vrFill"), t.v_right);
+    $("vlTxt").textContent = (t.v_left>=0?"+":"") + t.v_left.toFixed(2) + " m/s";
+    $("vrTxt").textContent = (t.v_right>=0?"+":"") + t.v_right.toFixed(2) + " m/s";
+    $("wTxt").textContent = (t.angular>=0?"+":"") + t.angular.toFixed(2) + " rad/s";
+    // clearance
+    cbar($("cL"), $("cLv"), t.clearance.left);
+    cbar($("cC"), $("cCv"), t.clearance.center);
+    cbar($("cR"), $("cRv"), t.clearance.right);
+    // frame + tick glow on change
+    const f = $("frame"); f.textContent = t.frame.replace(/(..)/g, "$1 ").trim();
+    if(t.frame !== lastFrame){ f.classList.add("tick"); setTimeout(()=>f.classList.remove("tick"), 90); lastFrame = t.frame; }
+    // detected chips
+    const chips = $("chips"); chips.innerHTML = "";
+    const hard = new Set(["cord","small_toy","pet_waste"]);
+    (t.dets || []).forEach(c => {
+      const s = document.createElement("span");
+      s.className = "chip" + (hard.has(c) ? " hard" : ""); s.textContent = c;
+      chips.appendChild(s);
+    });
+    if(!(t.dets||[]).length){ const s=document.createElement("span"); s.className="chip"; s.textContent="clear floor"; chips.appendChild(s); }
+  };
+</script>
+</body></html>
